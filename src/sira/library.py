@@ -26,6 +26,7 @@ import re
 import shutil
 import sqlite3
 import time
+import unicodedata
 from typing import Any, Iterator, Mapping
 from uuid import uuid4
 
@@ -411,7 +412,9 @@ def index(repo_root: Path, *, max_files: int = 500, seconds: float = 600.0) -> d
 
 # ---------------------------------------------------------------- search ---
 def _match_query(text: str, *, any_term: bool) -> str:
-    tokens = list(dict.fromkeys(re.findall(r"[A-Za-z0-9_]{2,}", text.casefold())))[:12]
+    normalized = unicodedata.normalize("NFC", text)
+    words = re.findall(r"[^\W_]+", normalized, flags=re.UNICODE)
+    tokens = list(dict.fromkeys(word for word in words if len(word) >= 2 or not word.isascii()))[:12]
     if not tokens:
         raise LibraryError("query has no searchable words")
     return (" OR " if any_term else " ").join(f'"{token}"' for token in tokens)
@@ -438,7 +441,7 @@ def search(repo_root: Path, query: str, *, limit: int = 8, collection: str | Non
             if collection:
                 sql += " AND f.collection = ?"
                 args.append(collection)
-            sql += " ORDER BY score LIMIT ?"
+            sql += " ORDER BY score, f.relpath, c.ordinal LIMIT ?"
             args.append(limit * 4 if evidence_only else limit)
             rows = db.execute(sql, args).fetchall()
             if rows:
