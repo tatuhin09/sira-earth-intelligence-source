@@ -27,7 +27,7 @@ from .engineering_authorization import (
     _surface_snapshot,
     evaluate_engineering_authorization,
 )
-from .engineering_verification import execute_verification_plan
+from .engineering_verification import execute_verification_plan, production_isolation_verified
 from .models import utc_now
 from .rollback import BackupEntry, RollbackError, create_backup, restore_backup
 from .storage import write_json
@@ -400,7 +400,7 @@ def _copy_promoted_surface(
 
 
 def _verification_passed(
-    result: object,
+    result: object, *, fixture_runner: bool,
 ) -> bool:
     if not isinstance(result, Mapping):
         return False
@@ -416,7 +416,10 @@ def _verification_passed(
         and result.get("missing_command_ids") == []
         and result.get("processes_executed", 0) >= 1
         and result.get("shell_used") is False
-        and result.get("network_isolation_enforced") is True
+        and (
+            (fixture_runner and result.get("isolation_backend") == "test_injected")
+            or production_isolation_verified(result)
+        )
         and result.get("credentials_inherited") is False
         and result.get(
             "package_installation_performed"
@@ -589,6 +592,12 @@ def promote_engineering_candidate(
             authorization_report,
         )
     )
+
+    if authorized and command_runner is None and not production_isolation_verified(
+        writer_attempt.get("verification")
+    ):
+        authorized = False
+        authorization_code = "production_candidate_isolation_unverified"
 
     transaction = _prepare_transaction_root(
         transaction_root,
@@ -858,7 +867,7 @@ def promote_engineering_candidate(
         structure_ok
         and verification_error is None
         and _verification_passed(
-            verification
+            verification, fixture_runner=command_runner is not None
         )
     ):
         try:

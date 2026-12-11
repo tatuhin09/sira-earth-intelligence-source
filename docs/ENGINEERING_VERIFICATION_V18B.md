@@ -1,23 +1,28 @@
-# SIRA v1.8B — Isolated Engineering Verification Adapters
+# Isolated engineering verification
 
-v1.8B turns v1.8A verification plans into an executable but fail-closed
-candidate-only verifier.
+Engineering verification and legacy improvement checks use Bubblewrap on Linux.
+The sandbox has a private network namespace and exposes system tool directories
+read-only, an isolated temporary directory and one candidate workspace. The
+owner's home, live project tree and credential environment are outside the
+sandbox. Legacy checks run against a fresh copy of eligible files and cannot
+write back changes to the evaluated tree.
 
-Production execution requires Bubblewrap. The verifier uses a private network
-namespace, read-only host filesystem, one writable candidate bind, no shell,
-no inherited credentials, no package installation, bounded command count,
-bounded timeout, bounded output, and aggregate-only result reporting.
+Core Python checks use system Python at `/usr/bin/python3`. Running the full
+Core inside the sandbox requires Python 3.11 or newer. An optional
+language adapter can run only if its toolchain and dependencies are available
+from the allowed system directories or the candidate. An unavailable backend
+or failed command blocks verification. The runner installs no dependencies.
 
-If Bubblewrap or a required tool is unavailable, verification blocks before the
-project command runs. There is deliberately no unsandboxed fallback.
+The separate evaluator, authorization decision and transactional promotion
+steps remain necessary. Production promotion requires current sandbox evidence
+before changing the main tree and again during post-verification. Injected
+runners exercise fixtures without claiming production isolation.
 
-Supported adapter families remain those emitted by v1.8A: Python unittest /
-pytest; npm/pnpm/yarn/bun project scripts; TypeScript no-emit typecheck;
-Dart/Flutter analyze and test; Maven/Gradle offline test; CMake/CTest with
-FetchContent disconnected; Cargo offline check/test; Go test with
-GOPROXY/GOSUMDB disabled; and SQLFluff lint.
+The Core CI workflow runs the offline unit suite and a Linux conformance check.
+The conformance check verifies candidate writes, private scratch space, an
+unshared network namespace, and exclusion of a synthetic external file and
+parent environment marker. Run it on a Linux host with Bubblewrap enabled:
 
-The execution result is non-authoritative. It cannot authorize promotion and
-does not change Evaluator1, Evaluator2, Promotion, autonomous promotion,
-runtime, CLI, or the self-modification boundary. Existing SIRA Python
-promotion verification continues unchanged.
+```bash
+SIRA_REQUIRE_SANDBOX=1 python3 -m unittest discover -s tests -p test_candidate_sandbox.py -v
+```

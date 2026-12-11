@@ -71,6 +71,8 @@ class EngineeringVerificationTests(unittest.TestCase):
         self.assertTrue(result["overall_passed"])
         self.assertEqual(result["outcome"], "verification_passed")
         self.assertEqual(result["processes_executed"], 1)
+        self.assertFalse(result["network_isolation_enforced"])
+        self.assertFalse(result["filesystem_main_tree_hidden"])
         self.assertFalse(result["raw_output_included"])
         self.assertFalse(result["promotion_authorized"])
         self.assertFalse(result["main_tree_modified"])
@@ -91,6 +93,13 @@ class EngineeringVerificationTests(unittest.TestCase):
             "network_filesystem_isolation_unavailable",
         )
         self.assertEqual(blocked["processes_executed"], 0)
+
+    def test_an_arbitrary_executable_cannot_attest_to_isolation(self):
+        result = execute_verification_plan(
+            self.candidate, plan(), bubblewrap_path="/usr/bin/true"
+        )
+        self.assertEqual(result["outcome"], "network_filesystem_isolation_unavailable")
+        self.assertFalse(result["network_isolation_enforced"])
 
     def test_timeout_output_limit_and_command_failure_are_failures(self):
         expected = {

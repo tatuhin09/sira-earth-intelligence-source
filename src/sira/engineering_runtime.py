@@ -30,6 +30,7 @@ from .engineering_writer import (
     prepare_verified_engineering_candidate,
 )
 from .models import utc_now
+from .memory import MemoryStore, Observation
 from .opportunity import OpportunityStore
 from .self_modification import PROTECTED_PATHS
 from .storage import write_json
@@ -321,6 +322,74 @@ def _finish(
     except (OSError, ValueError):
         cooldown = None
     report["cooldown"] = cooldown
+    outcome = str(report.get("outcome") or report.get("status") or "engineering_runtime_unknown")
+    if outcome == "promotion_committed":
+        kind, category, memory_status, origin = "success", "success", "validated", "promotion_outcome"
+        summary = "Engineering candidate promotion committed and post-verification completed."
+    elif report.get("status") in {"rejected", "denied", "rollback_failed"} or outcome in {
+        "engineering_promotion_failed",
+        "stale_authorization",
+    }:
+        kind, category, memory_status, origin = "failure", "code_test", "observed", "rejection_outcome"
+        summary = f"Engineering candidate was not retained: {outcome}."
+    else:
+        kind, category, memory_status, origin = "failure", "unknown", "observed", "run_artifact"
+        summary = f"Engineering outcome requires review: {outcome}."
+    outcome_root = root / "improvements" / "outcomes"
+    outcome_root.mkdir(parents=True, exist_ok=True)
+    outcome_path = outcome_root / f"{report['handoff_id']}.json"
+    outcome_payload = {
+        "schema_version": 1,
+        "kind": "engineering_outcome",
+        "handoff_id": report["handoff_id"],
+        "opportunity_id": report.get("opportunity_id"),
+        "research_id": report.get("research_id"),
+        "status": report.get("status"),
+        "outcome": outcome,
+        "promotion_performed": report.get("promotion_performed") is True,
+        "promotion": report.get("promotion"),
+    }
+    if outcome_path.exists():
+        try:
+            existing = json.loads(outcome_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Existing engineering outcome artifact is unreadable") from exc
+        if existing != outcome_payload:
+            raise ValueError("Engineering outcome replay conflicts with persisted handoff")
+    else:
+        write_json(outcome_path, outcome_payload)
+    artifact_sha256 = hashlib.sha256(outcome_path.read_bytes()).hexdigest()
+    memory_id, inserted = MemoryStore(root).upsert(
+        Observation(
+            kind,
+            category,
+            "engineering",
+            summary,
+            memory_status,
+            provider="engineering_runtime",
+            origin=origin,
+            signature=f"engineering_outcome:{report['handoff_id']}",
+            details={
+                "handoff_id": report["handoff_id"],
+                "opportunity_id": report.get("opportunity_id"),
+                "research_id": report.get("research_id"),
+                "outcome": outcome,
+                "promotion_performed": report.get("promotion_performed") is True,
+            },
+        ),
+        run_id=str(report["handoff_id"]),
+        artifact_name=outcome_path.name,
+        artifact_sha256=artifact_sha256,
+        outcome_status=outcome,
+    )
+    report["outcome_memory"] = {
+        "memory_id": memory_id,
+        "inserted": inserted,
+        "artifact": str(outcome_path),
+        "artifact_sha256": artifact_sha256,
+        "origin": origin,
+        "status": memory_status,
+    }
     _persist_handoff(root, report)
     return report
 

@@ -15,7 +15,10 @@ from .models import utc_now
 from .owner_notifications import OwnerNotificationStore
 from .runtime import RuntimeStateStore
 from .runtime_reliability import run_reliability_check
-from .runtime_soak import _protected_snapshot
+from .runtime_soak import (
+    RUNTIME_SOAK_POLICY_VERSION,
+    _protected_snapshot,
+)
 from .storage import write_json
 from .worker_coordination import run_multi_worker_check
 
@@ -88,7 +91,20 @@ def _load_json_file(path: Path) -> dict[str, object] | None:
     return value if isinstance(value, dict) else None
 
 
-def _soak_history(root: Path) -> dict[str, object]:
+def _valid_digest(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def _soak_history(
+    root: Path,
+    *,
+    source_digest: str,
+    protected_digest: str,
+) -> dict[str, object]:
     soak_dir = Path(root).resolve() / "runtime" / "soak"
     if not soak_dir.is_dir() or soak_dir.is_symlink():
         return {
@@ -97,6 +113,7 @@ def _soak_history(root: Path) -> dict[str, object]:
             "multicycle_passed_count": 0,
             "latest": None,
             "artifacts": [],
+            "exclusions": [],
         }
 
     candidates = [
@@ -109,12 +126,68 @@ def _soak_history(root: Path) -> dict[str, object]:
         reverse=True,
     )
     rows: list[dict[str, object]] = []
+    exclusions: list[dict[str, object]] = []
     for path in candidates[:MAX_SOAK_ARTIFACTS]:
         value = _load_json_file(path)
-        if (
-            value is None
-            or value.get("schema") != "sira.runtime_soak_report.v1"
-        ):
+        if value is None:
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "invalid_json_artifact",
+            })
+            continue
+        if value.get("schema") != "sira.runtime_soak_report.v1":
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "unsupported_schema",
+            })
+            continue
+        if value.get("policy_version") != RUNTIME_SOAK_POLICY_VERSION:
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "unsupported_policy_version",
+            })
+            continue
+        digest_fields = (
+            "source_sha256_before",
+            "source_sha256_after",
+            "protected_sha256_before",
+            "protected_sha256_after",
+        )
+        if any(field not in value for field in digest_fields):
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "missing_surface_digest",
+            })
+            continue
+        if any(not _valid_digest(value.get(field)) for field in digest_fields):
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "malformed_surface_digest",
+            })
+            continue
+        if value["source_sha256_before"] != value["source_sha256_after"]:
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "source_digest_changed",
+            })
+            continue
+        if value["protected_sha256_before"] != value["protected_sha256_after"]:
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "protected_digest_changed",
+            })
+            continue
+        if value["source_sha256_before"] != source_digest:
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "stale_source_digest",
+            })
+            continue
+        if value["protected_sha256_before"] != protected_digest:
+            exclusions.append({
+                "artifact": str(path),
+                "reason_code": "stale_protected_digest",
+            })
             continue
         checks = value.get("checks")
         checks = checks if isinstance(checks, Mapping) else {}
@@ -146,6 +219,8 @@ def _soak_history(root: Path) -> dict[str, object]:
                     else {}
                 ).get("promotion_observed", False)
             ),
+            "source_sha256": value["source_sha256_before"],
+            "protected_sha256": value["protected_sha256_before"],
         })
 
     passed = [row for row in rows if row["passed"] is True]
@@ -158,6 +233,7 @@ def _soak_history(root: Path) -> dict[str, object]:
         ),
         "latest": rows[0] if rows else None,
         "artifacts": rows[:10],
+        "exclusions": exclusions[:MAX_SOAK_ARTIFACTS],
     }
 
 
@@ -232,7 +308,11 @@ def run_release_acceptance(
     protected_before = _protected_snapshot(root)
     source_before, _ = _surface_snapshot(root)
     git = dict(git_probe(root))
-    soak = _soak_history(root)
+    soak = _soak_history(
+        root,
+        source_digest=source_before,
+        protected_digest=protected_before["digest"],
+    )
     notifications = _notification_summary(root)
 
     try:

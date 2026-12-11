@@ -193,6 +193,21 @@ class EngineeringPromotionTests(unittest.TestCase):
             authorization,
         )
 
+    def test_fixture_verification_cannot_start_production_promotion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, attempt, evaluator, authorization = self.make_chain(base)
+            source = root / "src" / "app.py"
+            before = source.read_bytes()
+            with patch("sira.engineering_promotion.execute_verification_plan") as verifier:
+                report = promote_engineering_candidate(
+                    root, attempt, evaluator, authorization, base / "transaction",
+                )
+            verifier.assert_not_called()
+            self.assertEqual(report["decision_code"], "production_candidate_isolation_unverified")
+            self.assertFalse(report["promotion_performed"])
+            self.assertEqual(source.read_bytes(), before)
+
     def test_clean_authorized_candidate_promotes_transactionally(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
