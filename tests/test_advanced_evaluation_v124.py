@@ -174,7 +174,7 @@ class AdvancedEvaluationTests(unittest.TestCase):
                          "unverified")
 
     def test_isolated_runner_fails_closed_without_namespace(self):
-        with patch("sira.advanced_evaluation.shutil.which", return_value=None):
+        with patch("sira.advanced_evaluation.find_sandbox", return_value=None):
             outcome = isolated_python_runner(self.candidate, "src/app.py", "answer", 2)
         self.assertEqual(outcome["status"], "unavailable")
 
@@ -183,7 +183,7 @@ class AdvancedEvaluationTests(unittest.TestCase):
         def blocked(argv, **kwargs):
             calls.append(argv)
             raise OSError("private namespace unavailable")
-        with patch("sira.advanced_evaluation.shutil.which", return_value="/usr/bin/bwrap"), \
+        with patch("sira.advanced_evaluation.find_sandbox", return_value="/usr/bin/bwrap"), \
              patch("sira.advanced_evaluation.subprocess.run", side_effect=blocked):
             outcome = isolated_python_runner(self.candidate, "src/app.py", "answer", 2)
         self.assertEqual(outcome["status"], "unavailable")

@@ -11,15 +11,15 @@ import hashlib
 import os
 from pathlib import Path
 import selectors
-import shutil
 import signal
 import subprocess
 import time
 from typing import Any, Callable, Mapping, Sequence
 
+from .candidate_sandbox import SYSTEM_PYTHON, find_sandbox, sandbox_command
 from .engineering_diagnostics import parse_diagnostics
 
-ENGINEERING_VERIFICATION_POLICY_VERSION = 1
+ENGINEERING_VERIFICATION_POLICY_VERSION = 2
 MAX_COMMANDS = 8
 DEFAULT_TIMEOUT_SECONDS = 120
 MAX_TIMEOUT_SECONDS = 180
@@ -213,6 +213,7 @@ def verification_execution_contract(plan: Mapping[str, Any]) -> dict[str, Any]:
         "default_isolation_backend": "bubblewrap",
         "network_namespace_required": True,
         "filesystem_main_tree_read_only": True,
+        "filesystem_main_tree_hidden": True,
         "credential_environment_inherited": False,
         "shell_execution_allowed": False,
         "package_installation_allowed": False,
@@ -222,21 +223,11 @@ def verification_execution_contract(plan: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _safe_environment(candidate: Path, extra: Mapping[str, str]) -> dict[str, str]:
-    home = candidate / ".sira-verify-home"
-    cache = candidate / ".sira-verify-cache"
-    tmp = candidate / ".sira-verify-tmp"
-    for path in (home, cache, tmp):
-        path.mkdir(mode=0o700, exist_ok=True)
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-        "HOME": str(home),
-        "XDG_CACHE_HOME": str(cache),
-        "TMPDIR": str(tmp),
-        "LANG": "C.UTF-8",
-        "LC_ALL": "C.UTF-8",
+def _verification_environment(extra: Mapping[str, str]) -> dict[str, str]:
+    return {
         "CI": "1",
         "NO_COLOR": "1",
+        "PYTHONNOUSERSITE": "1",
         "PIP_DISABLE_PIP_VERSION_CHECK": "1",
         "PIP_NO_INDEX": "1",
         "npm_config_offline": "true",
@@ -247,37 +238,8 @@ def _safe_environment(candidate: Path, extra: Mapping[str, str]) -> dict[str, st
         "GRADLE_OPTS": "-Dorg.gradle.daemon=false",
         "MAVEN_OPTS": "-Dstyle.color=never",
         "CARGO_NET_OFFLINE": "true",
+        **extra,
     }
-    env.update(extra)
-    return env
-
-
-def _bubblewrap_prefix(candidate: Path, bwrap: str) -> list[str]:
-    return [
-        bwrap,
-        "--die-with-parent",
-        "--unshare-net",
-        "--unshare-ipc",
-        "--unshare-uts",
-        "--unshare-pid",
-        "--cap-drop", "ALL",
-        "--ro-bind", "/", "/",
-        "--proc", "/proc",
-        "--dev", "/dev",
-        "--tmpfs", "/tmp",
-        "--bind", str(candidate), str(candidate),
-        "--chdir", str(candidate),
-        "--clearenv",
-    ]
-
-
-def _wrapped_command(candidate: Path, argv: Sequence[str], env: Mapping[str, str], bwrap: str) -> list[str]:
-    wrapped = _bubblewrap_prefix(candidate, bwrap)
-    for key, value in sorted(env.items()):
-        wrapped.extend(["--setenv", key, value])
-    wrapped.append("--")
-    wrapped.extend(argv)
-    return wrapped
 
 
 def _kill_process_group(proc: subprocess.Popen[bytes]) -> None:
@@ -392,6 +354,28 @@ def _run_bounded(
     }
 
 
+def run_isolated_candidate(
+    candidate: Path, argv: Sequence[str], *, bubblewrap: str, timeout_seconds: int
+) -> dict[str, Any]:
+    """Run a fixed legacy check through the same bounded candidate sandbox."""
+    wrapped = sandbox_command(
+        candidate, argv, bubblewrap=bubblewrap, environment=_verification_environment({})
+    )
+    return _run_bounded(
+        wrapped, cwd=candidate, timeout_seconds=timeout_seconds, max_output_bytes=MAX_OUTPUT_BYTES
+    )
+
+
+def production_isolation_verified(result: object) -> bool:
+    return (
+        isinstance(result, Mapping)
+        and result.get("policy_version") == ENGINEERING_VERIFICATION_POLICY_VERSION
+        and result.get("isolation_backend") == "bubblewrap"
+        and result.get("network_isolation_enforced") is True
+        and result.get("filesystem_main_tree_hidden") is True
+    )
+
+
 CommandRunner = Callable[..., Mapping[str, Any]]
 
 
@@ -429,6 +413,7 @@ def execute_verification_plan(
             "processes_executed": 0,
             "shell_used": False,
             "network_isolation_enforced": False,
+            "filesystem_main_tree_hidden": False,
             "credentials_inherited": False,
             "package_installation_performed": False,
             "main_tree_modified": False,
@@ -437,13 +422,14 @@ def execute_verification_plan(
         }
 
     runner = command_runner or _run_bounded
-    bwrap = bubblewrap_path
+    bwrap = None
     if command_runner is None:
-        bwrap = (
-            shutil.which("bwrap")
-            if bubblewrap_path is None
-            else bubblewrap_path
-        )
+        bwrap = find_sandbox()
+        if bubblewrap_path is not None and (
+            not bubblewrap_path or not bwrap
+            or Path(bubblewrap_path).resolve() != Path(bwrap).resolve()
+        ):
+            bwrap = None
         if not bwrap:
             return {
                 "schema": "sira.engineering_verification_result.v1",
@@ -458,6 +444,7 @@ def execute_verification_plan(
                 "processes_executed": 0,
                 "shell_used": False,
                 "network_isolation_enforced": False,
+                "filesystem_main_tree_hidden": False,
                 "credentials_inherited": False,
                 "package_installation_performed": False,
                 "main_tree_modified": False,
@@ -487,12 +474,14 @@ def execute_verification_plan(
             })
             break
 
-        env = _safe_environment(candidate, command["env"])
-        argv = (
-            list(command["argv"])
-            if command_runner is not None
-            else _wrapped_command(candidate, command["argv"], env, str(bwrap))
-        )
+        argv = list(command["argv"])
+        if command_runner is None:
+            if command["command_id"].startswith("python."):
+                argv[0] = SYSTEM_PYTHON
+            argv = sandbox_command(
+                candidate, argv, bubblewrap=str(bwrap),
+                environment=_verification_environment(command["env"]),
+            )
         result = runner(
             argv,
             cwd=candidate,
@@ -559,7 +548,8 @@ def execute_verification_plan(
         "contract": contract,
         "processes_executed": executed,
         "shell_used": False,
-        "network_isolation_enforced": True,
+        "network_isolation_enforced": passed and command_runner is None,
+        "filesystem_main_tree_hidden": passed and command_runner is None,
         "credentials_inherited": False,
         "package_installation_performed": False,
         "main_tree_modified": False,

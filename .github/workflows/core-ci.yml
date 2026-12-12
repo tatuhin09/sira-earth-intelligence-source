@@ -1,0 +1,30 @@
+name: Core checks
+
+on:
+  push:
+    branches: [main, 'integration/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-suite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline Core tests
+        run: python3 -m unittest discover -s tests -v
+
+  sandbox-conformance:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Linux sandbox backend
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+      - name: Verify the production sandbox boundary
+        env:
+          SIRA_REQUIRE_SANDBOX: '1'
+        run: python3 -m unittest discover -s tests -p test_candidate_sandbox.py -v

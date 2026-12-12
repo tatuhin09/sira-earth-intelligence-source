@@ -40,6 +40,7 @@ from .access_runtime import (
 from .runtime_reliability import (
     ActiveCycleJournal,
     RuntimeReliabilityStore,
+    persist_terminal_cycle,
     recover_interrupted_cycle,
 )
 from .runtime_activity import current_cycle_summary
@@ -1216,6 +1217,7 @@ def run_unified_improvement_cycle(
         promotion = handoff.get("promotion")
         if isinstance(promotion, Mapping):
             result["promotion_id"] = promotion.get("promotion_id")
+            result["promotion"] = dict(promotion)
         if handoff.get("status") == "rollback_failed":
             raise RuntimeError("autonomous opportunity rollback failed")
         result["status"] = "completed"
@@ -1231,18 +1233,24 @@ def run_unified_improvement_cycle(
         return result
     finally:
         result["completed_at"] = utc_now()
-        journal.finish(status=str(result.get("status") or "unknown"), outcome=result.get("outcome"))
+        finalization = persist_terminal_cycle(root, result)
+        result["finalization"] = finalization
+        journal_finished = journal.finish(
+            status=str(result.get("status") or "unknown"),
+            outcome=result.get("outcome"),
+        )
         store.runtime_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
         if target is not None and target.get("target_kind") == "opportunity" and result.get("evaluator_feedback") is None:
             result["evaluator_feedback"] = safe_record_runtime_evaluator_feedback(
                 root, result, target
             )
-        cycle_path = store.runtime_dir / "last_cycle.json"
-        write_json(cycle_path, result)
-        try:
-            os.chmod(cycle_path, 0o600)
-        except OSError:
-            pass
+        if finalization.get("status") == "persisted":
+            try:
+                os.chmod(str(finalization["artifact"]), 0o600)
+            except OSError:
+                pass
+        if not journal_finished:
+            result["finalization"]["journal_cleanup"] = "pending_recovery"
         current, current_health = store._load_raw()
         keep_running = (
             keep_runtime_on
@@ -1284,7 +1292,49 @@ def run_autonomous_loop(
     if state.get("desired_state") != "on" or state.get("pid") not in (None, os.getpid()):
         return {"status": "ownership_not_acquired", "generation": generation, "cycles_completed": 0}
 
-    recovery = recover_interrupted_cycle(root, recovered_by_generation=generation)
+    try:
+        recovery = recover_interrupted_cycle(root, recovered_by_generation=generation)
+    except Exception as exc:
+        # An exception out of recovery means the interrupted-cycle state could
+        # not be established. Fail closed and report it as reconciliation.
+        recovery = {
+            "status": "reconciliation_required",
+            "reason": "recovery_failed",
+            "error": {"type": type(exc).__name__, "message": str(exc)[:300]},
+            "recovered_by_generation": generation,
+        }
+    recovery_status = recovery.get("status")
+    recovery_is_clean = recovery_status in {
+        "nothing_to_recover",
+        "recovered_interrupted_cycle",
+    } or (
+        recovery_status == "recovered_terminal_cycle"
+        and recovery.get("recovery_state") == "recovery_complete"
+        and recovery.get("journal_cleanup") == "completed"
+    )
+    if not recovery_is_clean:
+        # Do not leave desired_state=on with a worker that is about to exit:
+        # that would read as a crashed ("stale") worker and hide the reason.
+        current, current_health = store._load_raw()
+        if (
+            current_health == "ok"
+            and current.get("generation") == generation
+            and current.get("pid") in (None, os.getpid())
+        ):
+            store.save({
+                "desired_state": "off",
+                "worker_state": "error",
+                "pid": None,
+                "started_at": state.get("started_at"),
+                "heartbeat_at": utc_now(),
+                "generation": generation,
+            })
+        return {
+            "status": "reconciliation_required",
+            "generation": generation,
+            "cycles_completed": 0,
+            "recovery": recovery,
+        }
     recovered_worker_tasks = recover_orphaned_worker_tasks(root)
     lease_recovery = recover_stale_promotion_lease(root)
     multi_worker_recovery = {

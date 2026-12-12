@@ -11,10 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from sira.cli import main
+from sira.engineering_authorization import _surface_snapshot
 from sira.runtime import RuntimeStateStore
 from sira.runtime_release import run_release_acceptance
+from sira.runtime_release import _soak_history
 from sira.self_modification import PROTECTED_PATHS
 from sira.storage import write_json
+from sira.runtime_soak import _protected_snapshot
 
 
 class RuntimeReleaseTests(unittest.TestCase):
@@ -35,7 +38,18 @@ class RuntimeReleaseTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def _write_soak(self, cycles, generation):
+    def _write_soak(
+        self,
+        cycles,
+        generation,
+        *,
+        source_before=None,
+        source_after=None,
+        protected_before=None,
+        protected_after=None,
+    ):
+        source_digest, _ = _surface_snapshot(self.root)
+        protected_digest = _protected_snapshot(self.root)["digest"]
         write_json(
             self.root
             / "runtime"
@@ -43,6 +57,7 @@ class RuntimeReleaseTests(unittest.TestCase):
             / f"bounded_soak_{generation:032x}.json",
             {
                 "schema": "sira.runtime_soak_report.v1",
+                "policy_version": 1,
                 "status": "passed",
                 "decision_code": "bounded_real_soak_passed",
                 "created_at": f"2026-09-21T10:{generation:02d}:00+00:00",
@@ -57,6 +72,22 @@ class RuntimeReleaseTests(unittest.TestCase):
                     "no_unauthorized_source_mutation": True,
                 },
                 "coverage": {"promotion_observed": False},
+                "source_sha256_before": (
+                    source_digest if source_before is None else source_before
+                ),
+                "source_sha256_after": (
+                    source_digest if source_after is None else source_after
+                ),
+                "protected_sha256_before": (
+                    protected_digest
+                    if protected_before is None
+                    else protected_before
+                ),
+                "protected_sha256_after": (
+                    protected_digest
+                    if protected_after is None
+                    else protected_after
+                ),
             },
         )
 
@@ -120,6 +151,95 @@ class RuntimeReleaseTests(unittest.TestCase):
         self.assertEqual(report["status"], "failed")
         self.assertFalse(
             report["checks"]["multicycle_real_soak_passed"]
+        )
+
+    def test_stale_soak_is_excluded_with_machine_readable_reason(self):
+        path = self.root / "runtime" / "soak" / f"bounded_soak_{3:032x}.json"
+        self._write_soak(
+            2,
+            3,
+            source_before="0" * 64,
+            source_after="0" * 64,
+        )
+        original = path.read_bytes()
+        report = self._run()
+        self.assertTrue(any(
+            row["reason_code"] == "stale_source_digest"
+            and row["artifact"] == str(path)
+            for row in report["soak_history"]["exclusions"]
+        ))
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_missing_and_changed_digests_are_excluded(self):
+        missing = self.root / "runtime" / "soak" / f"bounded_soak_{4:032x}.json"
+        changed = self.root / "runtime" / "soak" / f"bounded_soak_{5:032x}.json"
+        write_json(missing, {
+            "schema": "sira.runtime_soak_report.v1",
+            "policy_version": 1,
+            "status": "passed",
+            "decision_code": "bounded_real_soak_passed",
+        })
+        self._write_soak(2, 5, source_after="f" * 64)
+        history = _soak_history(
+            self.root,
+            source_digest=_surface_snapshot(self.root)[0],
+            protected_digest=_protected_snapshot(self.root)["digest"],
+        )
+        reasons = {
+            row["reason_code"]
+            for row in history["exclusions"]
+            if row["artifact"] in {str(missing), str(changed)}
+        }
+        self.assertEqual(
+            reasons,
+            {"missing_surface_digest", "source_digest_changed"},
+        )
+
+    def test_protected_digest_mismatch_is_excluded(self):
+        path = self.root / "runtime" / "soak" / f"bounded_soak_{6:032x}.json"
+        self._write_soak(
+            2,
+            6,
+            protected_before="1" * 64,
+            protected_after="1" * 64,
+        )
+        history = _soak_history(
+            self.root,
+            source_digest=_surface_snapshot(self.root)[0],
+            protected_digest=_protected_snapshot(self.root)["digest"],
+        )
+        exclusion = next(
+            row for row in history["exclusions"]
+            if row["artifact"] == str(path)
+        )
+        self.assertEqual(
+            exclusion["reason_code"],
+            "stale_protected_digest",
+        )
+
+    def test_malformed_digest_is_excluded_with_stable_reason(self):
+        path = self.root / "runtime" / "soak" / f"bounded_soak_{7:032x}.json"
+        self._write_soak(
+            2,
+            7,
+            source_before="not-a-digest",
+            source_after="not-a-digest",
+        )
+        history = _soak_history(
+            self.root,
+            source_digest=_surface_snapshot(self.root)[0],
+            protected_digest=_protected_snapshot(self.root)["digest"],
+        )
+        exclusion = next(
+            row for row in history["exclusions"]
+            if row["artifact"] == str(path)
+        )
+        self.assertEqual(
+            exclusion,
+            {
+                "artifact": str(path),
+                "reason_code": "malformed_surface_digest",
+            },
         )
 
     def test_release_requires_memory_parity(self):

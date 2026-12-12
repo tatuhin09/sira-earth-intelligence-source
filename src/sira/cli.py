@@ -2,12 +2,15 @@
 import argparse
 import getpass
 import json
+import sqlite3
 from pathlib import Path
 import sys
 
 from .benchmark import CASES, benchmark
+from .claim_review import ClaimReviewStore
 from .config import Settings, load_key, load_optional_key, save_key
 from .controller import research
+from .research_context import build_research_context
 from .providers.fixture import FixtureProvider
 from .providers.tavily import TavilyProvider
 from .providers.tavily_extract import TavilyExtract
@@ -63,6 +66,28 @@ def main(argv=None) -> int:
     search.add_argument("--provider", choices=("tavily", "fixture"), default="tavily")
     search.add_argument("--max-results", type=int, choices=range(1, 6), default=3)
     search.add_argument("--no-cache", action="store_true")
+    context = commands.add_parser("research-context", help="Retrieve citation-ready context without generating an answer")
+    context.add_argument("question")
+    context.add_argument("--public-reference", action="store_true", help="Send the question to the public reference provider")
+    context.add_argument("--public-papers", action="store_true", help="Send the question to the public scholarly providers")
+    context.add_argument("--limit", type=int, choices=range(1, 11), default=6)
+    claims = commands.add_parser("claims", help="Stage claims for local owner review")
+    claim_commands = claims.add_subparsers(dest="claim_command", required=True)
+    claim_propose = claim_commands.add_parser("propose", help="Quarantine a claim from a local JSON file")
+    claim_propose.add_argument("file", type=Path)
+    claim_list = claim_commands.add_parser("list", help="List a local review queue")
+    claim_list.add_argument("--status", choices=("quarantined", "owner_approved", "rejected"),
+                            default="quarantined")
+    claim_list.add_argument("--limit", type=int, choices=range(1, 101), default=20)
+    for action in ("show", "approve", "reject"):
+        item = claim_commands.add_parser(action, help=f"{action} one quarantined proposal")
+        item.add_argument("proposal_id")
+        if action in ("approve", "reject"):
+            item.add_argument("--note", default="")
+        if action == "approve":
+            item.add_argument("--support", nargs=2, type=int, required=True,
+                              metavar=("EVIDENCE_A", "EVIDENCE_B"),
+                              help="Attest these two items support the claim and come from independent origins")
     bench = commands.add_parser("benchmark", help="Run offline synthetic regression cases")
     suites = bench.add_mutually_exclusive_group()
     suites.add_argument("--reading", action="store_true", help="Run document/evidence fixtures")
@@ -295,6 +320,30 @@ def main(argv=None) -> int:
                 result = store.stats()
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
+        if args.command == "claims":
+            store = ClaimReviewStore(root)
+            try:
+                if args.claim_command == "propose":
+                    result = store.propose_file(args.file)
+                elif args.claim_command == "list":
+                    result = store.list(status=args.status, limit=args.limit)
+                elif args.claim_command == "show":
+                    result = store.show(args.proposal_id)
+                else:
+                    result = store.review(args.proposal_id, approve=args.claim_command == "approve",
+                                          support=tuple(getattr(args, "support", ())), note=args.note)
+            except sqlite3.Error:
+                print("Claim review storage error.", file=sys.stderr)
+                return 2
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if args.command == "research-context":
+            packet = build_research_context(
+                root, args.question, public_reference=args.public_reference,
+                public_papers=args.public_papers, limit=args.limit,
+            )
+            print(json.dumps(packet, indent=2, ensure_ascii=False))
+            return 130 if packet["status"] == "cancelled" else 0
         if args.command == "benchmark":
             path, report = (improvement_benchmark(root) if args.improvement else
                             memory_benchmark(root) if args.memory else

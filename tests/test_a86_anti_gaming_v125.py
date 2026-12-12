@@ -27,9 +27,9 @@ PINNED = {
     "src/sira/engineering_authorization.py":
         "191de9bfdd73e744b65f6fa4207076d4da9561f43283d8d143ad877b9a25fb8f",
     "src/sira/engineering_promotion.py":
-        "26fce115701b84f8867e8b89413bbd26fde97b174735ca6bca91414ef4a9c614",
+        "dacad1cce97a04ae4c98474b10239a399420d55313a4ca2536da902815d8829a",
     "src/sira/advanced_evaluation.py":
-        "01298e6408f1138ec95f378757001a71346fe0aa2435f8800635d4d1b4b174d0",
+        "803a5776641f8f8ed2bd4e05f1ec3517478922d5c3a2fbccbf47d3f64599c4e4",
 }
 APP = "def answer(value):\n    return value\n"
 TEST = ("import unittest\nfrom src.app import answer\n\n\n"

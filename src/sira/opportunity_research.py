@@ -18,6 +18,13 @@ from .config import Settings
 from .memory import MemoryStore, Observation
 from .knowledge_runtime import knowledge_context_for_query
 from .models import ProviderError, utc_now
+from .provider_cooldown import (
+    TRANSIENT_PROVIDER_CODES,
+    clear_provider_cooldown,
+    cooldown_path,
+    provider_cooldown,
+    record_provider_cooldown,
+)
 from .papers import Paper, PaperProvider
 from .providers.arxiv import ArxivProvider
 from .providers.crossref import CrossrefProvider
@@ -34,10 +41,6 @@ MAX_SOURCE_BYTES = 512 * 1024
 MAX_CITATIONS = 6
 MAX_ABSTRACT_EXCERPT = 800
 CACHE_TTL_SECONDS = 86400
-PROVIDER_COOLDOWN_429_SECONDS = 900
-PROVIDER_COOLDOWN_TRANSIENT_SECONDS = 120
-MAX_PROVIDER_COOLDOWN_SECONDS = 3600
-TRANSIENT_PROVIDER_CODES = frozenset({"http_429", "http_502", "http_503", "http_504", "network_or_timeout"})
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -523,54 +526,10 @@ def _default_providers(root: Path) -> tuple[PaperProvider, ...]:
     return providers
 
 
-def _cooldown_path(root: Path, provider_name: str) -> Path:
-    digest = hashlib.sha256(provider_name.casefold().encode("utf-8")).hexdigest()
-    return root / ".cache" / "opportunity_provider_cooldowns" / f"{digest}.json"
-
-
-def _provider_cooldown(root: Path, provider_name: str, now_epoch: float) -> dict[str, Any] | None:
-    value = _safe_json(_cooldown_path(root, provider_name))
-    if value is None or value.get("provider") != provider_name:
-        return None
-    until = value.get("until_epoch")
-    code = value.get("code")
-    if type(until) not in (int, float) or not isinstance(code, str):
-        return None
-    remaining = float(until) - now_epoch
-    if remaining <= 0:
-        return None
-    return {
-        "provider": provider_name,
-        "code": code,
-        "remaining_seconds": round(remaining, 3),
-    }
-
-
-def _record_provider_cooldown(root: Path, provider_name: str, exc: ProviderError, now_epoch: float) -> None:
-    if exc.code not in TRANSIENT_PROVIDER_CODES:
-        return
-    if type(exc.retry_after) is int and 0 < exc.retry_after <= MAX_PROVIDER_COOLDOWN_SECONDS:
-        seconds = exc.retry_after
-    elif exc.code == "http_429":
-        seconds = PROVIDER_COOLDOWN_429_SECONDS
-    else:
-        seconds = PROVIDER_COOLDOWN_TRANSIENT_SECONDS
-    write_json(_cooldown_path(root, provider_name), {
-        "provider": provider_name,
-        "code": exc.code,
-        "recorded_at_epoch": now_epoch,
-        "until_epoch": now_epoch + seconds,
-    })
-
-
-def _clear_provider_cooldown(root: Path, provider_name: str) -> None:
-    path = _cooldown_path(root, provider_name)
-    try:
-        if path.is_file() and not path.is_symlink():
-            path.unlink()
-    except OSError:
-        pass
-
+_cooldown_path = cooldown_path
+_provider_cooldown = provider_cooldown
+_record_provider_cooldown = record_provider_cooldown
+_clear_provider_cooldown = clear_provider_cooldown
 
 def research_opportunity_free(root: Path, evidence_id: str, *, providers: tuple[PaperProvider, ...] | None = None,
                               use_cache: bool = True) -> dict[str, Any]:

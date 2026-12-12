@@ -401,3 +401,8 @@ Each new signal has an explicit measurable goal before writer handoff: missing-t
 ## v1.2 bounded multi-worker foundation
 
 SIRA now has an isolated coordination layer for future multi-worker autonomous improvement. Research and local-verification roles can run concurrently in separate task workspaces and persist separate artifacts; code work remains serialized and may be deferred by the existing global metered-resource budget. The coordinator cannot promote code. A single-owner promotion lease is provided only as a concurrency primitive for later integration with the existing Evaluator 2 -> Evaluator 1 -> transactional promotion/rollback authority. Interrupted worker tasks are abandoned and reselected rather than resumed from unknown partial state. `python sira.py self workers-check` validates the foundation offline without API/model calls.
+
+## Research context
+
+Use `python sira.py research-context "your question"` to retrieve cited context
+from the local library and verified memory. [See setup and public search options](docs/RESEARCH_CONTEXT.md).

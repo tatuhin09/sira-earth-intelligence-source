@@ -45,6 +45,11 @@ MODIFIABLE_ROOTS = (
 # This is intentionally broader than files that exist today. Future gate files
 # become protected automatically when introduced under these canonical names.
 PROTECTED_PATHS = frozenset({
+    "src/sira/advanced_evaluation.py",
+    "src/sira/candidate_sandbox.py",
+    "src/sira/engineering_verification.py",
+    "src/sira/improvement.py",
+    "src/sira/runtime_reliability.py",
     "src/sira/runtime.py",
     "src/sira/cli.py",
     "src/sira/self_modification.py",
@@ -67,8 +72,12 @@ PROTECTED_PATHS = frozenset({
     "src/sira/safety_boundary.py",
 })
 
-_EXCLUDED_NAMES = frozenset({"__pycache__", ".cache"})
-_EXCLUDED_SUFFIXES = (".pyc", ".pyo")
+_EXCLUDED_NAMES = frozenset({
+    "__pycache__", ".cache", ".git", ".venv", "venv", "runtime", "runs",
+    "memory", "improvements", "credentials", "secrets", "node_modules",
+    "id_rsa", "id_ed25519", "credentials.json", "service-account.json",
+})
+_EXCLUDED_SUFFIXES = (".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
 
 
 class CandidateEditError(ValueError):
@@ -85,6 +94,15 @@ class CandidateCodeWriter(Protocol):
     def propose_text_edits(self, context: Mapping[str, object]) -> Mapping[str, str]: ...
 
 
+def _excluded_workspace_entry(name: str) -> bool:
+    name = name.casefold()
+    return (
+        name in _EXCLUDED_NAMES
+        or (name.startswith(".env") and name != ".env.example")
+        or name.endswith(_EXCLUDED_SUFFIXES)
+    )
+
+
 def _safe_public_files(root: Path):
     root = Path(root).resolve()
     for entry in PUBLIC_COPY_ENTRIES:
@@ -98,11 +116,11 @@ def _safe_public_files(root: Path):
             current_path = Path(current)
             dirs[:] = [
                 name for name in dirs
-                if name not in _EXCLUDED_NAMES and not (current_path / name).is_symlink()
+                if not _excluded_workspace_entry(name) and not (current_path / name).is_symlink()
             ]
             for name in files:
                 src = current_path / name
-                if src.is_symlink() or name.endswith(_EXCLUDED_SUFFIXES):
+                if src.is_symlink() or not src.is_file() or _excluded_workspace_entry(name):
                     continue
                 yield src, src.relative_to(root)
 

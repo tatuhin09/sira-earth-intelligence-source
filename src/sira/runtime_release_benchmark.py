@@ -7,6 +7,8 @@ import tempfile
 
 from .runtime import RuntimeStateStore
 from .runtime_release import run_release_acceptance
+from .runtime_soak import RUNTIME_SOAK_POLICY_VERSION, _protected_snapshot
+from .engineering_authorization import _surface_snapshot
 from .storage import RunStore, write_json
 
 
@@ -19,6 +21,7 @@ def _soak(root: Path, *, cycles: int, generation: int):
     )
     payload = {
         "schema": "sira.runtime_soak_report.v1",
+        "policy_version": RUNTIME_SOAK_POLICY_VERSION,
         "status": "passed",
         "decision_code": "bounded_real_soak_passed",
         "created_at": f"2026-09-21T10:{generation:02d}:00+00:00",
@@ -34,6 +37,14 @@ def _soak(root: Path, *, cycles: int, generation: int):
         },
         "coverage": {"promotion_observed": False},
     }
+    source_digest, _ = _surface_snapshot(root)
+    protected_digest = _protected_snapshot(root)["digest"]
+    payload.update({
+        "source_sha256_before": source_digest,
+        "source_sha256_after": source_digest,
+        "protected_sha256_before": protected_digest,
+        "protected_sha256_after": protected_digest,
+    })
     write_json(path, payload)
 
 

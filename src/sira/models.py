@@ -1,5 +1,6 @@
 """Provider-neutral data contracts. A citation is not a truth judgment."""
 from dataclasses import dataclass
+import math
 from datetime import datetime, timezone
 from typing import Protocol
 from urllib.parse import urlsplit, urlunsplit
@@ -43,9 +44,14 @@ class SearchBatch:
 
 
 class ProviderError(Exception):
-    def __init__(self, code: str, request_sent: bool = False, retry_after: int | None = None,
+    def __init__(self, code: str, request_sent: bool = False, retry_after: float | int | None = None,
                  request_count: int | None = None):
         super().__init__(code)
+        if retry_after is not None:
+            if isinstance(retry_after, bool) or not isinstance(retry_after, (int, float)):
+                raise ValueError("retry_after must be numeric or null")
+            if not math.isfinite(retry_after) or retry_after < 0:
+                raise ValueError("retry_after must be finite and non-negative")
         self.code = code
         self.request_sent = request_sent
         self.retry_after = retry_after

@@ -62,6 +62,9 @@ class ActiveRuntimeStatusTests(unittest.TestCase):
         journal = ActiveCycleJournal(self.root)
         journal.start(generation=48, cycle_id="sc_" + "d" * 32, phase="writer_handoff")
         self.assertIsNone(self.store.status().get("active_cycle"))
+        # Recovery archives an interrupted cycle's journal before the next
+        # generation starts; start() no longer overwrites it silently.
+        journal.path.unlink()
 
         journal.start(generation=49, cycle_id="sc_" + "e" * 32, phase="target_selected")
         selection_id = "ats_" + "f" * 32

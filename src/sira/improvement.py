@@ -9,11 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
-import sys
+import tempfile
 from typing import Protocol
 from uuid import uuid4
 
@@ -23,7 +22,9 @@ from .models import utc_now
 from .storage import write_json
 from .self_modification import prepare_candidate_workspace
 from .evaluator2 import evaluate_candidate
+from .candidate_sandbox import SYSTEM_PYTHON, find_sandbox
 from .engineering_diagnostics import parse_diagnostics
+from .engineering_verification import run_isolated_candidate
 
 MAX_ARTIFACT_BYTES = 2 * 1024 * 1024
 PLAN_ID_RE = re.compile(r"ip_[0-9a-f]{32}\Z")
@@ -353,22 +354,26 @@ class ExperimentRunner(Protocol):
 class SubprocessExperimentRunner:
     timeout_seconds: int = 120
 
-    @staticmethod
-    def _bounded_output(value: str) -> str:
-        value = value or ""
-        return value[-6000:]
-
     def _run(self, root: Path, args: list[str]) -> subprocess.CompletedProcess:
-        env = dict(os.environ)
-        for name in ("TAVILY_API_KEY", "GEMINI_API_KEY", "SIRA_SEMANTIC_SCHOLAR_API_KEY"):
-            env.pop(name, None)
-        return subprocess.run(args, cwd=root, env=env, capture_output=True, text=True,
-                              timeout=self.timeout_seconds, check=False)
+        bubblewrap = find_sandbox()
+        if not bubblewrap:
+            return subprocess.CompletedProcess(args, 1, "", "candidate isolation unavailable")
+        with tempfile.TemporaryDirectory(prefix="sira-legacy-check-") as folder:
+            candidate = Path(folder) / "workspace"
+            prepare_candidate_workspace(root, candidate)
+            result = run_isolated_candidate(
+                candidate, args, bubblewrap=bubblewrap, timeout_seconds=self.timeout_seconds
+            )
+        if result["timed_out"]:
+            raise subprocess.TimeoutExpired(args, self.timeout_seconds)
+        return subprocess.CompletedProcess(
+            args, 0 if result["status"] == "passed" else 1, result["_diagnostic_text"], ""
+        )
 
     def evaluate(self, root: Path, suite: str | None) -> dict:
         root = Path(root).resolve()
         try:
-            tests = self._run(root, [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"])
+            tests = self._run(root, [SYSTEM_PYTHON, "-m", "unittest", "discover", "-s", "tests", "-q"])
         except subprocess.TimeoutExpired:
             return {"tests": {"passed": False, "test_count": None, "returncode": None, "timed_out": True},
                     "benchmark": None, "overall_passed": False}
@@ -394,7 +399,7 @@ class SubprocessExperimentRunner:
             if suite not in flags:
                 raise ValueError("Unsupported experiment benchmark suite")
             try:
-                bench = self._run(root, [sys.executable, "sira.py", "benchmark", *flags[suite]])
+                bench = self._run(root, [SYSTEM_PYTHON, "sira.py", "benchmark", *flags[suite]])
                 parsed = None
                 for line in reversed((bench.stdout or "").splitlines()):
                     try:

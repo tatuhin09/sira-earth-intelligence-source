@@ -14,11 +14,11 @@ from pathlib import Path
 import random
 import re
 import resource
-import shutil
 import subprocess
 import tempfile
 import uuid
 
+from .candidate_sandbox import SYSTEM_PYTHON, find_sandbox, sandbox_command
 from .models import utc_now
 
 MAX_CASES = 24
@@ -184,7 +184,7 @@ def isolated_python_runner(subject: Path, target: str, function: str, value):
             or source.is_symlink() or not source.is_file()
             or source.stat().st_size > 128_000):
         return {"status": "unavailable"}
-    bwrap = shutil.which("bwrap")
+    bwrap = find_sandbox()
     if not bwrap:
         return {"status": "unavailable"}
     with tempfile.TemporaryDirectory(prefix="sira-a85-") as folder:
@@ -193,22 +193,18 @@ def isolated_python_runner(subject: Path, target: str, function: str, value):
         code = work / "subject.py"
         code.write_bytes(source.read_bytes())
         code.chmod(0o400)
-        binds = []
-        for system in ("/usr", "/lib", "/lib64", "/bin"):
-            if Path(system).exists():
-                binds.extend(["--ro-bind", system, system])
-        argv = [bwrap, "--unshare-all", "--die-with-parent", "--new-session",
-                "--clearenv", "--setenv", "PATH", "/usr/bin:/bin", "--tmpfs", "/",
-                *binds, "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-                "--ro-bind", str(work.parent), "/work", "--chdir", "/work",
-                "/usr/bin/python3", "-I", "-S", "-B", "-c", _SCRIPT,
-                "/work/src/subject.py", function, _json(value).decode("utf-8")]
+        argv = sandbox_command(
+            work.parent,
+            [SYSTEM_PYTHON, "-I", "-S", "-B", "-c", _SCRIPT,
+             "/work/src/subject.py", function, _json(value).decode("utf-8")],
+            bubblewrap=bwrap, environment={}, writable=False,
+        )
         def limits():
             resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT_BYTES, MAX_RESULT_BYTES))
             resource.setrlimit(resource.RLIMIT_CPU, (TIMEOUT_SECONDS, TIMEOUT_SECONDS))
         with tempfile.TemporaryFile() as output:
             try:
-                proc = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=output,
+                proc = subprocess.run(argv, env={}, stdin=subprocess.DEVNULL, stdout=output,
                                       stderr=subprocess.DEVNULL, timeout=TIMEOUT_SECONDS,
                                       preexec_fn=limits, check=False, close_fds=True)
                 output.seek(0)
