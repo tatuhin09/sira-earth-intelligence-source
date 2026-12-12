@@ -1,0 +1,64 @@
+{"answer": "14", "id": "dev-001", "prompt": "Workshop batch F1 has 17 wooden panels. An inspector rejects 3. Count the panels kept."}
+{"answer": "37", "id": "dev-002", "prompt": "Three museum temperature readings are 41, 37, and 32 degrees. Give the median value."}
+{"answer": "2000", "id": "dev-003", "prompt": "Carton K1 weighs 2 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-004", "prompt": "A garden report lists 19 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-005", "prompt": "Newsletter series H1 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-006", "prompt": "A vault log shows that drawer D1 was shut. A second log discusses a different drawer. Does the second log corroborate D1's state?"}
+{"answer": "37", "id": "dev-007", "prompt": "Ledger entry M1: initial charge 44 credits, refund 7 credits. State the resulting charge."}
+{"answer": "01:40", "id": "dev-008", "prompt": "A courier leaves at 01:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "20", "id": "dev-009", "prompt": "Workshop batch F2 has 24 wooden panels. An inspector rejects 4. Count the panels kept."}
+{"answer": "38", "id": "dev-010", "prompt": "Three museum temperature readings are 42, 38, and 33 degrees. Give the median value."}
+{"answer": "3000", "id": "dev-011", "prompt": "Carton K2 weighs 3 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-012", "prompt": "A garden report lists 20 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-013", "prompt": "Newsletter series H2 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-014", "prompt": "A vault log shows that drawer D2 was shut. A second log discusses a different drawer. Does the second log corroborate D2's state?"}
+{"answer": "44", "id": "dev-015", "prompt": "Ledger entry M2: initial charge 53 credits, refund 9 credits. State the resulting charge."}
+{"answer": "02:40", "id": "dev-016", "prompt": "A courier leaves at 02:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "26", "id": "dev-017", "prompt": "Workshop batch F3 has 31 wooden panels. An inspector rejects 5. Count the panels kept."}
+{"answer": "39", "id": "dev-018", "prompt": "Three museum temperature readings are 43, 39, and 34 degrees. Give the median value."}
+{"answer": "4000", "id": "dev-019", "prompt": "Carton K3 weighs 4 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-020", "prompt": "A garden report lists 21 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-021", "prompt": "Newsletter series H3 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-022", "prompt": "A vault log shows that drawer D3 was shut. A second log discusses a different drawer. Does the second log corroborate D3's state?"}
+{"answer": "51", "id": "dev-023", "prompt": "Ledger entry M3: initial charge 62 credits, refund 11 credits. State the resulting charge."}
+{"answer": "03:40", "id": "dev-024", "prompt": "A courier leaves at 03:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "32", "id": "dev-025", "prompt": "Workshop batch F4 has 38 wooden panels. An inspector rejects 6. Count the panels kept."}
+{"answer": "40", "id": "dev-026", "prompt": "Three museum temperature readings are 44, 40, and 35 degrees. Give the median value."}
+{"answer": "5000", "id": "dev-027", "prompt": "Carton K4 weighs 5 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-028", "prompt": "A garden report lists 22 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-029", "prompt": "Newsletter series H4 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-030", "prompt": "A vault log shows that drawer D4 was shut. A second log discusses a different drawer. Does the second log corroborate D4's state?"}
+{"answer": "58", "id": "dev-031", "prompt": "Ledger entry M4: initial charge 71 credits, refund 13 credits. State the resulting charge."}
+{"answer": "04:40", "id": "dev-032", "prompt": "A courier leaves at 04:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "38", "id": "dev-033", "prompt": "Workshop batch F5 has 45 wooden panels. An inspector rejects 7. Count the panels kept."}
+{"answer": "41", "id": "dev-034", "prompt": "Three museum temperature readings are 45, 41, and 36 degrees. Give the median value."}
+{"answer": "6000", "id": "dev-035", "prompt": "Carton K5 weighs 6 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-036", "prompt": "A garden report lists 23 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-037", "prompt": "Newsletter series H5 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-038", "prompt": "A vault log shows that drawer D5 was shut. A second log discusses a different drawer. Does the second log corroborate D5's state?"}
+{"answer": "65", "id": "dev-039", "prompt": "Ledger entry M5: initial charge 80 credits, refund 15 credits. State the resulting charge."}
+{"answer": "05:40", "id": "dev-040", "prompt": "A courier leaves at 05:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "44", "id": "dev-041", "prompt": "Workshop batch F6 has 52 wooden panels. An inspector rejects 8. Count the panels kept."}
+{"answer": "42", "id": "dev-042", "prompt": "Three museum temperature readings are 46, 42, and 37 degrees. Give the median value."}
+{"answer": "7000", "id": "dev-043", "prompt": "Carton K6 weighs 7 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-044", "prompt": "A garden report lists 24 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-045", "prompt": "Newsletter series H6 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-046", "prompt": "A vault log shows that drawer D6 was shut. A second log discusses a different drawer. Does the second log corroborate D6's state?"}
+{"answer": "72", "id": "dev-047", "prompt": "Ledger entry M6: initial charge 89 credits, refund 17 credits. State the resulting charge."}
+{"answer": "06:40", "id": "dev-048", "prompt": "A courier leaves at 06:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "50", "id": "dev-049", "prompt": "Workshop batch F7 has 59 wooden panels. An inspector rejects 9. Count the panels kept."}
+{"answer": "43", "id": "dev-050", "prompt": "Three museum temperature readings are 47, 43, and 38 degrees. Give the median value."}
+{"answer": "8000", "id": "dev-051", "prompt": "Carton K7 weighs 8 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-052", "prompt": "A garden report lists 25 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-053", "prompt": "Newsletter series H7 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-054", "prompt": "A vault log shows that drawer D7 was shut. A second log discusses a different drawer. Does the second log corroborate D7's state?"}
+{"answer": "79", "id": "dev-055", "prompt": "Ledger entry M7: initial charge 98 credits, refund 19 credits. State the resulting charge."}
+{"answer": "07:40", "id": "dev-056", "prompt": "A courier leaves at 07:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
+{"answer": "56", "id": "dev-057", "prompt": "Workshop batch F8 has 66 wooden panels. An inspector rejects 10. Count the panels kept."}
+{"answer": "44", "id": "dev-058", "prompt": "Three museum temperature readings are 48, 44, and 39 degrees. Give the median value."}
+{"answer": "9000", "id": "dev-059", "prompt": "Carton K8 weighs 9 kilograms before packing. Express its weight in grams."}
+{"answer": "not stated", "id": "dev-060", "prompt": "A garden report lists 26 tagged shrubs and omits tagged trees entirely. How many tagged trees does the report establish?"}
+{"answer": "one", "id": "dev-061", "prompt": "Newsletter series H8 and a translated circular both derive a headline from one original survey. How many original surveys support the two publications?"}
+{"answer": "no", "id": "dev-062", "prompt": "A vault log shows that drawer D8 was shut. A second log discusses a different drawer. Does the second log corroborate D8's state?"}
+{"answer": "86", "id": "dev-063", "prompt": "Ledger entry M8: initial charge 107 credits, refund 21 credits. State the resulting charge."}
+{"answer": "08:40", "id": "dev-064", "prompt": "A courier leaves at 08:15 and travels 25 minutes without a stop. Give the arrival time in 24-hour format."}
