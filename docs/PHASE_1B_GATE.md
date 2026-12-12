@@ -49,6 +49,7 @@ Use root-owned directories with mode `0750` and files with mode `0640` and a ded
 
 ## Remaining Phase 1b validation
 
+- The fixture stores paused status and epoch in the same in-memory SQLite state row as the active pointer. For production, keep that state in the same persistent SQLite database across the writer processes. The final check and pointer update must share a transaction that acquires the database write lock before reading the state. The process-local lock provides protection within a process.
 - Repeat promotion and rollback tests against the intended on-disk storage backend. Inject process termination before and after the durable SQLite commit, or before and after the fsync and same-filesystem rename steps for a filesystem-backed pointer. Reopen in a fresh process and verify that the active hash identifies a complete, verified snapshot and the previous hash is recoverable. In-memory results establish thread-level behavior only.
 - Run any comparison with the real holdout under the evaluator account. Expose only pass or fail to the learner and development pipeline. Keep prompts, item indices and detailed matches inside the evaluator boundary. Add cases for paraphrases and translations before relying on this check for semantic overlap.
 
