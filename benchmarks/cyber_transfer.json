@@ -1,0 +1,14 @@
+[
+  ["PR.AA-03", "During a building emergency, how do designated staff sign in to safety-critical systems?"],
+  ["PR.AA-05", "A colleague moved from finance to sales. Which outcome covers removing their former permissions?"],
+  ["PR.DS-01", "A laptop was stolen. Which outcome covers encrypting the files on its drive?"],
+  ["PR.DS-11", "Our database needs frequent copies so a recent version can be recovered."],
+  ["PR.PS-04", "Which outcome covers forwarding audit records from applications to a central collector?"],
+  ["PR.PS-06", "How do we protect components of the product we build from unauthorized changes?"],
+  ["RS.AN-03", "Which incident activity explains how a compromise began and what caused it?"],
+  ["RS.MA-03", "The incident team needs to rank incoming reports by urgency and severity."],
+  ["ID.AM-01", "Where do we track all the physical computers and routers we own?"],
+  ["GV.SC-04", "How should we decide which third party suppliers matter most to our operations?"],
+  ["DE.CM-01", "Which outcome covers watching network services for unusual traffic?"],
+  ["RC.RP-03", "Before restoring the database, how do we verify that the recovery copy is intact?"]
+]

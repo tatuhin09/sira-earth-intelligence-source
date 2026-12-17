@@ -42,3 +42,11 @@ The [NIST OSCAL CSF 2.0 catalog](https://github.com/usnistgov/oscal-content/blob
 ## Kaggle
 
 Open [SIRA_Cyber_Core.ipynb](../tools/SIRA_Cyber_Core.ipynb) in a new notebook. Run all cells with Internet for setup or set LOCAL_REPO to a clean Git checkout of [the pinned code](https://github.com/tatuhin09/sira-earth-intelligence-source/commit/1c3ec27bfc62cd4d14fb565f95f9a24a7b98d8bf) for offline use. The notebook checks the Git tree and runs CPU tests, diagnostics, a synthetic example and candidate export in a fresh directory. Save the hardware JSON and run outputs before ending the session. The notebook leaves existing training sessions, checkpoints and models alone.
+
+## Retrieval experience
+
+Run `python3 sira.py cyber experience-eval` to rebuild the public replay and transfer report. Run `python3 sira.py cyber recall "Which outcome covers disk encryption for laptops?"` for experimental English lookup with citations. Both commands accept the existing global `--root` option.
+
+The local snapshot under `memory/cyber/` records the 14 errors from the pinned Phase 01 diagnostic. Its entries link each example, its source hash, its outcome and the original three predictions. The first run writes the snapshot atomically. Later runs check it against the pinned catalog and report. The candidate moves the outcome of the closest remembered example to first place at character-feature cosine similarity of 0.45 or higher. It shows the example that influenced the result.
+
+In the [recorded experiment](../benchmarks/cyber_experience_baseline.json), the statement ranker and the memory candidate scored 0 and 14 respectively on 14 replayed errors, 5 and 6 on 12 newly authored prompts, and 187 each on 345 other distinct, unambiguous catalog examples. All scores count correct outcomes in the first three results. The 12 prompts are public development cases written with knowledge of the earlier gaps. The ordinary bilingual search has a larger index that already includes the examples. These experiments measure transfer against the English statement ranker. They do not measure changes to the ordinary search or model weights.

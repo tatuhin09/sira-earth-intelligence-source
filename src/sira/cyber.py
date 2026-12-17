@@ -194,11 +194,14 @@ class StatementRanker:
         norm = sum(x*x for x in vector.values()) ** 0.5 or 1
         return {t: x / norm for t, x in vector.items()}
 
+    def vector(self, text):
+        return self._unit(self._features(text))
+
     def compare(self, text):
         lexical = [hit["id"] for hit in self.index.search(text, 10, expand=False)]
         if ID.search(text):
             return lexical, lexical
-        q = self._unit(self._features(text))
+        q = self.vector(text)
         scores = {key: sum(weight * q.get(t, 0) for t, weight in doc.items())
                   for key, doc in self.vectors.items()}
         character = sorted((k for k in scores if scores[k] > 0), key=lambda k: -scores[k])

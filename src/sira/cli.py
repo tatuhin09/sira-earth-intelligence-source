@@ -66,6 +66,8 @@ def main(argv=None) -> int:
     cyber_commands = cyber.add_subparsers(dest="cyber_command", required=True)
     lookup = cyber_commands.add_parser("search", help="Find cited CSF guidance in English or Bangla")
     lookup.add_argument("question")
+    cyber_commands.add_parser("experience-eval", help="Measure memory replay and transfer")
+    cyber_commands.add_parser("recall", help="Experimental English search with past errors").add_argument("question")
     lookup.add_argument("--limit", type=int, choices=range(1, 11), default=3)
     cyber_commands.add_parser("related", help="Explore an outcome and its examples").add_argument("code")
     triage = cyber_commands.add_parser("triage", help="Review aggregate counts for one 15-minute window")
@@ -229,6 +231,12 @@ def main(argv=None) -> int:
             from .cyber_benchmark import benchmark as cyber_benchmark, hardware, training_examples
             if args.cyber_command == "search":
                 result = DefenseIndex().context(args.question, args.limit)
+            elif args.cyber_command == "recall":
+                from .cyber_experience import ExperienceSearch
+                result = ExperienceSearch(root).context(args.question)
+            elif args.cyber_command == "experience-eval":
+                from .cyber_experience import evaluate
+                result = evaluate(root)
             elif args.cyber_command == "related":
                 result = DefenseIndex().related(args.code)
             elif args.cyber_command == "triage":
