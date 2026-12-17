@@ -1,5 +1,7 @@
 # SIRA — Stage 1 (v0.8)
 
+[SIRA Cyber Core](docs/CYBER_CORE.md) দিয়ে বাংলা ও ইংরেজিতে NIST নির্দেশনা খুঁজুন এবং অফলাইনে নিরাপত্তা লগের সারাংশ যাচাই করুন।
+
 **নতুন: free multi-provider scholarly-paper discovery + arXiv enrichment।** `python sira.py papers
 "research question"` default `auto` mode-এ Semantic Scholar Academic Graph চেষ্টা করে,
 প্রয়োজনে free public Crossref REST API-তে fallback করে, তারপর missing abstract/open-access

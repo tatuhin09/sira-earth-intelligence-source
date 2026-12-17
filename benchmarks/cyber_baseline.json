@@ -1,0 +1,229 @@
+{
+  "schema": "sira.cyber.dev.v1",
+  "scope": "public development fixtures",
+  "catalog_sha256": "f68d9a51afcd463e196037f84230469723e45faaab5464c902c0689d0b4825cc",
+  "dataset_sha256": "dac106351026f78861806e720bc7d74210d99f8ff6943dce1b13040207952421",
+  "code_sha256": "a1041b98c7fa0810b4a8485a7f6ed74907c5e6353104dfe4bcbb6975e1f4a7a6",
+  "outcomes": 106,
+  "passages": 469,
+  "metrics": {
+    "lexical": {
+      "bn": {
+        "known": 20,
+        "hit_at_1": 0,
+        "hit_at_3": 0,
+        "missed_outcomes": [
+          "GV.RM-02",
+          "GV.RR-02",
+          "GV.SC-04",
+          "ID.AM-01",
+          "ID.AM-02",
+          "ID.AM-07",
+          "PR.AA-03",
+          "PR.AA-05",
+          "PR.DS-01",
+          "PR.DS-11",
+          "PR.PS-04",
+          "PR.PS-06",
+          "DE.AE-03",
+          "DE.AE-08",
+          "DE.CM-01",
+          "RS.AN-03",
+          "RS.AN-07",
+          "RS.MA-03",
+          "RC.RP-03",
+          "RC.RP-05"
+        ],
+        "unknown": 4,
+        "correct_abstentions": 4
+      },
+      "en": {
+        "known": 20,
+        "hit_at_1": 14,
+        "hit_at_3": 19,
+        "missed_outcomes": [
+          "ID.AM-01"
+        ],
+        "unknown": 4,
+        "correct_abstentions": 4
+      }
+    },
+    "expanded": {
+      "bn": {
+        "known": 20,
+        "hit_at_1": 20,
+        "hit_at_3": 20,
+        "missed_outcomes": [],
+        "unknown": 4,
+        "correct_abstentions": 4
+      },
+      "en": {
+        "known": 20,
+        "hit_at_1": 17,
+        "hit_at_3": 20,
+        "missed_outcomes": [],
+        "unknown": 4,
+        "correct_abstentions": 4
+      }
+    }
+  },
+  "statement_only_diagnostic": {
+    "tasks": 63,
+    "metrics": {
+      "bm25": {
+        "hit_at_1": 19,
+        "hit_at_3": 40
+      },
+      "fused": {
+        "hit_at_1": 26,
+        "hit_at_3": 49
+      }
+    },
+    "review_queue": [
+      {
+        "example": "PR.AA-03.203",
+        "expected": "PR.AA-03",
+        "retrieved": [
+          "PR.AT-01",
+          "PR.IR-01",
+          "DE.CM-03"
+        ]
+      },
+      {
+        "example": "PR.AA-05.207",
+        "expected": "PR.AA-05",
+        "retrieved": [
+          "PR.AA-06",
+          "RS.MA-04",
+          "PR.IR-01"
+        ]
+      },
+      {
+        "example": "PR.AA-05.208",
+        "expected": "PR.AA-05",
+        "retrieved": [
+          "PR.IR-04",
+          "DE.AE-07",
+          "GV.RR-03"
+        ]
+      },
+      {
+        "example": "PR.DS-01.224",
+        "expected": "PR.DS-01",
+        "retrieved": [
+          "PR.DS-10",
+          "ID.RA-09",
+          "PR.DS-11"
+        ]
+      },
+      {
+        "example": "PR.DS-01.225",
+        "expected": "PR.DS-01",
+        "retrieved": [
+          "ID.RA-09",
+          "ID.AM-02",
+          "RC.RP-05"
+        ]
+      },
+      {
+        "example": "PR.DS-01.226",
+        "expected": "PR.DS-01",
+        "retrieved": [
+          "PR.DS-10",
+          "PR.PS-05",
+          "ID.RA-09"
+        ]
+      },
+      {
+        "example": "PR.DS-01.227",
+        "expected": "PR.DS-01",
+        "retrieved": [
+          "DE.AE-03",
+          "DE.AE-06",
+          "RS.MA-04"
+        ]
+      },
+      {
+        "example": "PR.DS-11.234",
+        "expected": "PR.DS-11",
+        "retrieved": [
+          "ID.RA-10",
+          "GV.RM-01",
+          "PR.DS-01"
+        ]
+      },
+      {
+        "example": "PR.PS-04.251",
+        "expected": "PR.PS-04",
+        "retrieved": [
+          "ID.AM-02",
+          "ID.AM-08",
+          "RC.RP-05"
+        ]
+      },
+      {
+        "example": "PR.PS-06.257",
+        "expected": "PR.PS-06",
+        "retrieved": [
+          "PR.IR-01",
+          "PR.PS-05",
+          "ID.AM-02"
+        ]
+      },
+      {
+        "example": "PR.PS-06.259",
+        "expected": "PR.PS-06",
+        "retrieved": [
+          "DE.CM-09",
+          "PR.IR-01",
+          "RS.MA-04"
+        ]
+      },
+      {
+        "example": "RS.AN-03.322",
+        "expected": "RS.AN-03",
+        "retrieved": [
+          "ID.RA-04",
+          "ID.RA-01",
+          "ID.RA-05"
+        ]
+      },
+      {
+        "example": "RS.AN-03.324",
+        "expected": "RS.AN-03",
+        "retrieved": [
+          "PR.IR-02",
+          "ID.RA-02",
+          "DE.CM-03"
+        ]
+      },
+      {
+        "example": "RS.MA-03.316",
+        "expected": "RS.MA-03",
+        "retrieved": [
+          "RS.AN-06",
+          "RS.MA-04",
+          "RC.RP-01"
+        ]
+      }
+    ],
+    "top3_gains": [
+      "GV.RR-02.038",
+      "ID.AM-02.123",
+      "PR.AA-03.200",
+      "PR.AA-03.201",
+      "PR.AA-05.209",
+      "PR.DS-11.236",
+      "PR.DS-11.237",
+      "RS.MA-03.314",
+      "RS.MA-03.315"
+    ],
+    "top3_regressions": [],
+    "activated": false
+  },
+  "window_checks": {
+    "passed": 4,
+    "total": 4
+  },
+  "api_requests": 0
+}
