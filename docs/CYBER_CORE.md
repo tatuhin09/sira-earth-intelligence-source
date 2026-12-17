@@ -41,7 +41,7 @@ The [NIST OSCAL CSF 2.0 catalog](https://github.com/usnistgov/oscal-content/blob
 
 ## Kaggle
 
-Open [SIRA_Cyber_Core.ipynb](../tools/SIRA_Cyber_Core.ipynb) in a new notebook. Run all cells with Internet for setup or set LOCAL_REPO to a clean Git checkout of [the pinned code](https://github.com/tatuhin09/sira-earth-intelligence-source/commit/1c3ec27bfc62cd4d14fb565f95f9a24a7b98d8bf) for offline use. The notebook checks the Git tree and runs CPU tests, diagnostics, a synthetic example and candidate export in a fresh directory. Save the hardware JSON and run outputs before ending the session. The notebook leaves existing training sessions, checkpoints and models alone.
+Open [SIRA_Cyber_Core.ipynb](../tools/SIRA_Cyber_Core.ipynb) in a new notebook. Run all cells with Internet for setup or set LOCAL_REPO to a clean Git checkout of [the pinned code](https://github.com/tatuhin09/sira-earth-intelligence-source/commit/3aa3691bb8c14399f216fb87838fe0a8fdaf10d7) for offline use. The notebook checks the Git tree and runs CPU tests, diagnostics, a synthetic example and candidate export in a fresh directory. Save the hardware JSON and run outputs before ending the session. The notebook leaves existing training sessions, checkpoints and models alone.
 
 ## Retrieval experience
 
