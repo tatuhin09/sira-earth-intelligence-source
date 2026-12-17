@@ -1,0 +1,122 @@
+[
+  {
+    "expected": "GV.RM-02",
+    "en": "How is risk tolerance maintained?",
+    "bn": "ঝুঁকির সহনশীলতা"
+  },
+  {
+    "expected": "GV.RR-02",
+    "en": "Set responsibilities for cybersecurity risk management",
+    "bn": "ঝুঁকি ব্যবস্থাপনায় কার কী দায়িত্ব"
+  },
+  {
+    "expected": "GV.SC-04",
+    "en": "Prioritize suppliers by criticality",
+    "bn": "সরবরাহকারী অগ্রাধিকার"
+  },
+  {
+    "expected": "ID.AM-01",
+    "en": "Maintain hardware inventory",
+    "bn": "হার্ডওয়্যার তালিকা"
+  },
+  {
+    "expected": "ID.AM-02",
+    "en": "Inventory of software services",
+    "bn": "সফটওয়্যার তালিকা"
+  },
+  {
+    "expected": "ID.AM-07",
+    "en": "Data inventories with metadata",
+    "bn": "মেটাডেটা তালিকা"
+  },
+  {
+    "expected": "PR.AA-03",
+    "en": "User authentication and MFA",
+    "bn": "ব্যবহারকারী প্রমাণীকরণ"
+  },
+  {
+    "expected": "PR.AA-05",
+    "en": "Enforce least privilege for access permissions",
+    "bn": "ন্যূনতম অ্যাক্সেস অনুমতি"
+  },
+  {
+    "expected": "PR.DS-01",
+    "en": "Confidentiality at rest",
+    "bn": "সংরক্ষিত তথ্যের গোপনীয়তা"
+  },
+  {
+    "expected": "PR.DS-11",
+    "en": "How should backups be protected and tested?",
+    "bn": "ব্যাকআপ পরীক্ষা"
+  },
+  {
+    "expected": "PR.PS-04",
+    "en": "Collect log records for monitoring",
+    "bn": "লগ পর্যবেক্ষণ"
+  },
+  {
+    "expected": "PR.PS-06",
+    "en": "Secure software development practices",
+    "bn": "নিরাপদ সফটওয়্যার উন্নয়ন"
+  },
+  {
+    "expected": "DE.AE-03",
+    "en": "Correlate events from multiple sources",
+    "bn": "বিভিন্ন উৎস সমন্বয়"
+  },
+  {
+    "expected": "DE.AE-08",
+    "en": "Criteria to declare incidents",
+    "bn": "ঘটনা ঘোষণা মানদণ্ড"
+  },
+  {
+    "expected": "DE.CM-01",
+    "en": "Monitoring network services for adverse events",
+    "bn": "নেটওয়ার্ক পর্যবেক্ষণ"
+  },
+  {
+    "expected": "RS.AN-03",
+    "en": "Determine root cause of incident",
+    "bn": "ঘটনার মূল কারণ"
+  },
+  {
+    "expected": "RS.AN-07",
+    "en": "Preserve integrity of incident metadata",
+    "bn": "ঘটনার মেটাডেটা সংরক্ষণ"
+  },
+  {
+    "expected": "RS.MA-03",
+    "en": "Categorize and prioritize incidents",
+    "bn": "ঘটনার অগ্রাধিকার"
+  },
+  {
+    "expected": "RC.RP-03",
+    "en": "Verify backup integrity before restoration",
+    "bn": "রিস্টোর করার আগে ব্যাকআপ অখণ্ডতা যাচাই"
+  },
+  {
+    "expected": "RC.RP-05",
+    "en": "Confirm normal status after recovery",
+    "bn": "পুনরুদ্ধার শেষে স্বাভাবিক অবস্থা যাচাই"
+  },
+  {
+    "expected": null,
+    "en": "Which pizza is delicious?",
+    "bn": "আজকের আবহাওয়া কেমন"
+  },
+  {
+    "expected": null,
+    "en": "ZZ.ZZ-99",
+    "bn": "ZZ.ZZ-99 কী"
+  },
+  {
+    "expected": null,
+    "en": "Describe a banana smoothie",
+    "bn": "চা বানানোর উপায়"
+  },
+  {
+    "expected": null,
+    "en": "What is my horoscope?",
+    "bn": "সুন্দর কবিতা লেখো"
+  }
+]

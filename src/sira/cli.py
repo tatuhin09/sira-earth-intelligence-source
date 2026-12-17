@@ -8,6 +8,7 @@ import sys
 
 from .benchmark import CASES, benchmark
 from .claim_review import ClaimReviewStore
+from .cyber import RULES, DefenseIndex, review_events, review_window
 from .config import Settings, load_key, load_optional_key, save_key
 from .controller import research
 from .research_context import build_research_context
@@ -61,6 +62,19 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="SIRA 1.2: resource-aware autonomous self-improvement runtime")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     commands = parser.add_subparsers(dest="command", required=True)
+    cyber = commands.add_parser("cyber", help="Offline cyber defense and development checks")
+    cyber_commands = cyber.add_subparsers(dest="cyber_command", required=True)
+    lookup = cyber_commands.add_parser("search", help="Find cited CSF guidance in English or Bangla")
+    lookup.add_argument("question")
+    lookup.add_argument("--limit", type=int, choices=range(1, 11), default=3)
+    cyber_commands.add_parser("related", help="Explore an outcome and its examples").add_argument("code")
+    triage = cyber_commands.add_parser("triage", help="Review aggregate counts for one 15-minute window")
+    cyber_commands.add_parser("logs", help="Review normalized JSONL counts from stdin")
+    for signal in RULES:
+        triage.add_argument("--" + signal.replace("_", "-"), type=int)
+    cyber_commands.add_parser("benchmark", help="Measure public English and Bangla dev cases")
+    cyber_commands.add_parser("dataset", help="Prepare reviewable example mappings")
+    cyber_commands.add_parser("hardware", help="Inspect optional PyTorch and CUDA availability")
     search = commands.add_parser("research", help="One search; evidence is not fact-checked")
     search.add_argument("question")
     search.add_argument("--provider", choices=("tavily", "fixture"), default="tavily")
@@ -211,6 +225,26 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
+        if args.command == "cyber":
+            from .cyber_benchmark import benchmark as cyber_benchmark, hardware, training_examples
+            if args.cyber_command == "search":
+                result = DefenseIndex().context(args.question, args.limit)
+            elif args.cyber_command == "related":
+                result = DefenseIndex().related(args.code)
+            elif args.cyber_command == "triage":
+                counts = {key: vars(args)[key] for key in RULES if vars(args)[key] is not None}
+                result = review_window(DefenseIndex(), counts)
+            elif args.cyber_command == "logs":
+                result = review_events(DefenseIndex(), sys.stdin)
+            elif args.cyber_command == "benchmark":
+                result = cyber_benchmark(root)
+            elif args.cyber_command == "dataset":
+                result = training_examples(root)
+            else:
+                result = hardware()
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            checks = result.get("window_checks")
+            return int(bool(checks and checks["passed"] != checks["total"]))
         if args.command in ("setup-key", "setup-model-key", "setup-paper-key"):
             names = {"setup-key": "TAVILY_API_KEY", "setup-model-key": "GEMINI_API_KEY",
                      "setup-paper-key": "SIRA_SEMANTIC_SCHOLAR_API_KEY"}
