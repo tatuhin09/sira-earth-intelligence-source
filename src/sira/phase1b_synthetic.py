@@ -105,12 +105,14 @@ class SyntheticPhase1b:
         if type(enabled) is not bool:
             raise GateRejected("invalid kill switch state")
         with self._lock, self._db:
+            self._db.execute("BEGIN IMMEDIATE")
             if self._state().paused != enabled:
                 self._db.execute("UPDATE state SET paused = ?, epoch = epoch + 1 WHERE id = 1", (enabled,))
 
     def stage(self, candidate: bytes) -> str:
         """Demonstrate the guard on new learning work without starting a worker."""
         with self._lock, self._db:
+            self._db.execute("BEGIN IMMEDIATE")
             state = self._state()
             self._require_learning(state)
             active = self._snapshot(state.active, verified=True)
@@ -154,6 +156,7 @@ class SyntheticPhase1b:
         """Restore the preceding verified fixture in a single transaction."""
         self._require_mutations()
         with self._lock, self._db:
+            self._db.execute("BEGIN IMMEDIATE")
             state = self._state()
             if state.active != expected_active_hash or state.previous is None:
                 raise GateRejected("rollback target or expected active snapshot is invalid")

@@ -1,8 +1,9 @@
-"""Failure injection and recovery for an in-memory synthetic fixture only."""
+"""Failure injection and recovery for disposable Phase 1b fixtures."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import replace
+import json
 import os
 from pathlib import Path
 import shutil
@@ -24,6 +25,74 @@ from sira.phase1b_approval import (
 
 
 SSH_KEYGEN = shutil.which("ssh-keygen", path=os.defpath)
+COMMIT_EXIT_CODES = {"before": 86, "after": 87}
+
+
+class _CrashConnection(sqlite3.Connection):
+    """Terminate at the transaction boundary before Python closes SQLite."""
+
+    crash_at = ""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        pending = exc_type is None and self.in_transaction
+        if pending and self.crash_at == "before":
+            os._exit(COMMIT_EXIT_CODES["before"])
+        result = super().__exit__(exc_type, exc_value, traceback)
+        if pending and self.crash_at == "after":
+            os._exit(COMMIT_EXIT_CODES["after"])
+        return result
+
+
+@contextmanager
+def _disk_fixture(path, *, factory=sqlite3.Connection, timeout=5):
+    with closing(synthetic.SyntheticPhase1b(enable_fixture_mutations=True)) as store:
+        db = sqlite3.connect(Path(path).as_uri() + "?mode=rw", uri=True, factory=factory, timeout=timeout)
+        store._db.close()
+        store._db = db
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA synchronous = FULL")
+        yield store
+
+
+def _disk_worker(path, operation, crash_at):
+    request = json.load(sys.stdin)
+    candidate = bytes.fromhex(request["candidate"])
+    candidate_hash = digest(candidate)
+    with _disk_fixture(path, factory=_CrashConnection) as store:
+        db = store._db
+        db.crash_at = crash_at
+        try:
+            if operation == "promote":
+                anchor = ApprovalAnchor(bytes.fromhex(request["signers"]), request["checkpoint"])
+                entry = SignedApproval(bytes.fromhex(request["record"]), bytes.fromhex(request["signature"]))
+                store.promote(store.evaluate(candidate), anchor=anchor, log=(entry,))
+            elif operation == "rollback":
+                store.rollback(expected_active_hash=candidate_hash)
+            elif operation == "pause":
+                store.set_kill_switch(True)
+            elif operation == "stage":
+                store.stage(candidate)
+            elif operation != "inspect":
+                raise ValueError(f"unknown fixture operation: {operation}")
+        except GateRejected as error:
+            print(json.dumps({"rejected": str(error)}))
+            return
+
+        state = store._state()
+        active = store.read_active()
+        previous = store._snapshot(state.previous, verified=True) if state.previous else None
+        store._snapshot(candidate_hash, verified=False)
+        print(json.dumps({
+            "active": active.hash,
+            "previous": previous.hash if previous else None,
+            "epoch": state.epoch,
+            "paused": state.paused,
+            "candidate_verified": db.execute(
+                "SELECT verified FROM snapshots WHERE hash = ?", (candidate_hash,),
+            ).fetchone()[0] == 1,
+            "integrity": db.execute("PRAGMA integrity_check").fetchall(),
+            "foreign_keys": db.execute("PRAGMA foreign_key_check").fetchall(),
+        }))
 
 
 class SyntheticPolicyTests(unittest.TestCase):
@@ -123,6 +192,96 @@ class SyntheticPromotionTests(unittest.TestCase):
     def approval(self, receipt=None, **signing):
         entry = self.signed(approval_record((receipt or self.receipt).hash, GENESIS, 1), **signing)
         return self.anchor(entry), (entry,)
+
+    def disk_image(self, mode, checkpoint):
+        path = self.base / f"{mode}-{checkpoint}.sqlite"
+        with closing(sqlite3.connect(path)) as db:
+            self.store._db.backup(db)
+            journal = "PRAGMA journal_mode = WAL" if mode == "wal" else "PRAGMA journal_mode = DELETE"
+            self.assertEqual(db.execute(journal).fetchone()[0], mode)
+        return path
+
+    def disk_worker(self, path, operation, *, crash_at="", approval=None):
+        request = {"candidate": self.candidate.hex()}
+        if approval is not None:
+            anchor, (entry,) = approval
+            request.update(signers=anchor.allowed_signers.hex(), checkpoint=anchor.checkpoint,
+                           record=entry.record.hex(), signature=entry.signature.hex())
+        code = "import runpy, sys; runpy.run_path(sys.argv[1])['_disk_worker'](*sys.argv[2:])"
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", code, str(Path(__file__).resolve()),
+             str(path), operation, crash_at],
+            cwd=self.base, input=json.dumps(request), capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, COMMIT_EXIT_CODES.get(crash_at, 0), result.stderr or result.stdout)
+        if not crash_at:
+            return json.loads(result.stdout)
+
+    def assert_disk_state(self, path, *, active, previous, epoch, verified, paused=False):
+        self.assertEqual(self.disk_worker(path, "inspect"), {
+            "active": active, "previous": previous, "epoch": epoch, "paused": paused,
+            "candidate_verified": verified, "integrity": [["ok"]], "foreign_keys": [],
+        })
+
+    def test_disk_promotion_survives_process_exit_before_and_after_commit(self):
+        signed = self.approval()
+        baseline, candidate = self.baseline.hash, self.receipt.binding.candidate_hash
+        epoch = self.receipt.binding.epoch
+        for mode in ("delete", "wal"):
+            with self.subTest(mode=mode, checkpoint="before"):
+                path = self.disk_image(mode, "before")
+                self.disk_worker(path, "promote", crash_at="before", approval=signed)
+                self.assert_disk_state(path, active=baseline, previous=None, epoch=epoch, verified=False)
+            with self.subTest(mode=mode, checkpoint="after"):
+                path = self.disk_image(mode, "after")
+                self.disk_worker(path, "promote", crash_at="after", approval=signed)
+                self.assert_disk_state(path, active=candidate, previous=baseline, epoch=epoch + 1, verified=True)
+                self.disk_worker(path, "rollback")
+                self.assert_disk_state(path, active=baseline, previous=None, epoch=epoch + 2, verified=True)
+
+    def test_disk_rollback_survives_process_exit_before_and_after_commit(self):
+        anchor, log = self.approval()
+        candidate = self.store.promote(self.receipt, anchor=anchor, log=log).hash
+        baseline, epoch = self.baseline.hash, self.receipt.binding.epoch + 1
+        for mode in ("delete", "wal"):
+            with self.subTest(mode=mode, checkpoint="before"):
+                path = self.disk_image(mode, "before")
+                self.disk_worker(path, "rollback", crash_at="before")
+                self.assert_disk_state(path, active=candidate, previous=baseline, epoch=epoch, verified=True)
+                self.disk_worker(path, "rollback")
+                self.assert_disk_state(path, active=baseline, previous=None, epoch=epoch + 1, verified=True)
+            with self.subTest(mode=mode, checkpoint="after"):
+                path = self.disk_image(mode, "after")
+                self.disk_worker(path, "rollback", crash_at="after")
+                self.assert_disk_state(path, active=baseline, previous=None, epoch=epoch + 1, verified=True)
+
+    def test_paused_disk_fixture_blocks_new_work_and_promotion_after_restart(self):
+        signed = self.approval()
+        for mode in ("delete", "wal"):
+            with self.subTest(mode=mode):
+                path = self.disk_image(mode, "pause")
+                self.disk_worker(path, "pause", crash_at="after")
+                for operation in ("stage", "promote"):
+                    self.assertEqual(self.disk_worker(path, operation, approval=signed),
+                                     {"rejected": "learning kill switch is on"})
+                self.assert_disk_state(path, active=self.baseline.hash, previous=None,
+                                       epoch=self.receipt.binding.epoch + 1, verified=False, paused=True)
+
+    def test_disk_mutators_take_write_lock_before_reading_state(self):
+        path = self.disk_image("wal", "locked")
+        with closing(sqlite3.connect(path)) as writer, _disk_fixture(path, timeout=0) as store:
+            writer.execute("BEGIN IMMEDIATE")
+            operations = (
+                (store.stage, (self.candidate,), {}),
+                (store.set_kill_switch, (True,), {}),
+                (store.rollback, (), {"expected_active_hash": self.receipt.binding.candidate_hash}),
+            )
+            for operation, args, kwargs in operations:
+                with self.subTest(operation=operation.__name__), patch.object(
+                    store, "_state", side_effect=AssertionError("state read before acquiring the write lock")
+                ):
+                    with self.assertRaisesRegex(sqlite3.OperationalError, "database is locked"):
+                        operation(*args, **kwargs)
 
     def reject(self, pattern, *, receipt=None, anchor=None, log=None):
         before = self.store.read_active()

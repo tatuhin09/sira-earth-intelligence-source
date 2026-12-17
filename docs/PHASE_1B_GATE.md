@@ -32,6 +32,12 @@ The review branch provides an in-memory SQLite fixture with no production snapsh
 - Rollback changes the in-memory active pointer in one transaction after verifying the current and previous snapshot hashes. The final promotion rechecks the kill switch and epoch inside the same lock and explicit SQLite transaction that updates the pointer. A kill-switch change invalidates an in-flight promotion even if the switch is flipped back before commit. The dry run verifies and rolls back a scratch candidate while keeping the same fixture active hash.
 - The 64 synthetic development records are stored under `benchmarks/synthetic_dev/`. The overlap check rejects exact normalized SHA-256 matches and lexical near-duplicates detected by word trigram and sequence similarity. Paraphrases and translated copies can pass this check. The fixture suite compares only synthetic prompts.
 
+## Synthetic restart tests
+
+`python3 -m unittest discover -s tests -p test_phase1b_synthetic.py -v` runs the fixture recovery checks with OpenSSH `ssh-keygen`. The tests copy synthetic state into temporary SQLite databases with DELETE and WAL journals and full synchronization. A child process exits immediately before or after promotion and rollback commits. A fresh process verifies the active and previous snapshot hashes, verification flags, epoch, and database integrity. The tests also check the persisted kill switch and verify that staging, rollback, and kill-switch changes take the SQLite write lock before reading state.
+
+These checks cover process termination on local SQLite fixture storage. Production storage and host validation remain separate.
+
 ## Trust and holdout storage
 
 Use separate Linux service accounts for the learner and the evaluation gate. Deploy these files outside the project checkout and every library and export root.
